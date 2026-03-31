@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revenue Target Calculator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f0f4f8;
+      --surface:   #ffffff;
+      --border:    #e2e8f0;
+      --primary:   #4f46e5;
+      --primary-h: #4338ca;
+      --accent:    #10b981;
+      --text:      #1e293b;
+      --muted:     #64748b;
+      --highlight: #eef2ff;
+      --warn:      #fef9c3;
+      --warn-b:    #fde047;
+      --green-bg:  #f0fdf4;
+      --green-b:   #86efac;
+      --radius:    12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; padding: 2rem 1rem;
+    }
+
+    /* ── Header ── */
+    .page-header { text-align: center; margin-bottom: 2.5rem; }
+    .page-header h1 { font-size: 1.9rem; font-weight: 700; color: var(--primary); }
+    .page-header .tagline { margin-top: .3rem; color: var(--muted); font-size: .95rem; }
+    .page-header .ideal-for {
+      display: inline-flex; align-items: center; gap: .35rem;
+      margin-top: .7rem;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 99px; padding: .3rem .85rem;
+      font-size: .78rem; color: var(--muted);
+    }
+    .page-header .ideal-for strong { color: var(--text); }
+    .page-header .not-for {
+      display: block; margin-top: .4rem;
+      font-size: .75rem; color: #f97316;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 2rem;
+      max-width: 860px; margin: 0 auto 1.5rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .card h2 {
+      font-size: 1rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .07em;
+      color: var(--muted); margin-bottom: 1.25rem;
+    }
+
+    /* ── Inputs ── */
+    .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+    @media (max-width: 520px) { .input-row { grid-template-columns: 1fr; } }
+
+    .field label { display: flex; align-items: center; gap: .35rem; font-size: .875rem; font-weight: 500; margin-bottom: .4rem; }
+    .input-wrap { position: relative; }
+    .input-wrap .prefix {
+      position: absolute; left: .85rem; top: 50%;
+      transform: translateY(-50%);
+      font-weight: 600; color: var(--muted); pointer-events: none; user-select: none;
+    }
+    .input-wrap .suffix {
+      position: absolute; right: .85rem; top: 50%;
+      transform: translateY(-50%);
+      font-weight: 600; color: var(--muted); pointer-events: none; user-select: none;
+    }
+    .input-wrap input {
+      width: 100%; padding: .65rem .85rem .65rem 2.6rem;
+      border: 1.5px solid var(--border); border-radius: 8px;
+      font-size: 1rem; color: var(--text); transition: border-color .15s;
+      appearance: textfield; -moz-appearance: textfield;
+    }
+    .input-wrap input.has-suffix { padding-right: 2.4rem; }
+    .input-wrap input::-webkit-inner-spin-button,
+    .input-wrap input::-webkit-outer-spin-button { -webkit-appearance: none; }
+    .input-wrap input:focus {
+      outline: none; border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79,70,229,.15);
+    }
+
+    /* ── Conversion slider ── */
+    .conversion-row {
+      margin-top: 1.25rem;
+      display: flex; align-items: center; gap: .75rem; flex-wrap: wrap;
+    }
+    .conversion-row label { font-size: .875rem; font-weight: 500; white-space: nowrap; display: flex; align-items: center; gap: .35rem; }
+    .conv-slider-wrap { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: .35rem; }
+    .conv-slider-wrap input[type="range"] { width: 100%; accent-color: var(--primary); }
+    .conv-val-wrap { display: flex; align-items: center; gap: .5rem; }
+    #conv-display { font-weight: 700; color: var(--primary); min-width: 2.8rem; text-align: right; }
+    #conv-label {
+      font-size: .75rem; color: var(--surface);
+      background: var(--muted); border-radius: 99px;
+      padding: .15rem .55rem; white-space: nowrap;
+      transition: background .2s;
+    }
+    /* Benchmark scale */
+    .conv-scale {
+      display: flex; width: 100%; font-size: .68rem;
+      color: var(--muted); gap: 0; user-select: none;
+    }
+    .conv-scale-seg {
+      flex: 1; text-align: center; padding: .15rem .1rem;
+      border-radius: 3px; white-space: nowrap; overflow: hidden;
+      text-overflow: clip; cursor: default; line-height: 1.3;
+      border-right: 1px solid var(--border);
+      font-size: .64rem;
+    }
+    .conv-scale-seg:last-child { border-right: none; }
+    .conv-scale-seg .seg-icon { display: block; font-size: .78rem; }
+    .conv-scale-seg .seg-range { font-weight: 600; }
+    .conv-scale-seg.active { background: var(--highlight); color: var(--primary); font-weight: 600; border-color: #c7d2fe; }
+
+    /* ── Info icon ── */
+    .info-icon {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: var(--muted); color: #fff;
+      font-size: 10px; font-weight: 700; font-style: normal;
+      cursor: pointer; user-select: none; flex-shrink: 0; transition: background .15s;
+    }
+    .info-icon:hover { background: var(--primary); }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(15,23,42,.45); z-index: 999;
+      align-items: center; justify-content: center; padding: 1rem;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: var(--surface); border-radius: var(--radius);
+      padding: 1.75rem 2rem; max-width: 480px; width: 100%;
+      box-shadow: 0 20px 60px rgba(0,0,0,.2); position: relative;
+    }
+    .modal-box h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem; color: var(--primary); }
+    .modal-box p  { font-size: .9rem; line-height: 1.65; color: var(--text); margin-bottom: .85rem; }
+    .modal-box p:last-of-type { margin-bottom: 0; }
+    .modal-box .examples { background: var(--bg); border-radius: 8px; padding: .85rem 1rem; margin: 1rem 0; }
+    .modal-box .examples table { font-size: .83rem; width: 100%; }
+    .modal-box .examples td { padding: .2rem .6rem; }
+    .modal-box .examples td:last-child { text-align: right; font-weight: 600; color: var(--primary); }
+    .modal-close {
+      position: absolute; top: .85rem; right: 1rem;
+      background: none; border: none; cursor: pointer;
+      font-size: 1.4rem; color: var(--muted); line-height: 1;
+    }
+    .modal-close:hover { color: var(--text); }
+
+    /* ── Cost section ── */
+    .section-toggle { margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1.25rem; }
+    .toggle-label {
+      display: flex; align-items: center; gap: .5rem;
+      font-size: .875rem; font-weight: 500; cursor: pointer;
+      user-select: none; color: var(--muted);
+    }
+    .toggle-label input[type="checkbox"] { accent-color: var(--primary); width: 15px; height: 15px; cursor: pointer; }
+    .toggle-label:hover { color: var(--primary); }
+    .cost-section {
+      display: none; margin-top: 1.1rem;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem 1.5rem;
+    }
+    .cost-section.open { display: block; }
+    .radio-row { display: flex; gap: 1.25rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .radio-opt { display: flex; align-items: center; gap: .4rem; font-size: .875rem; font-weight: 500; cursor: pointer; }
+    .radio-opt input { accent-color: var(--primary); cursor: pointer; }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex; align-items: center; gap: .4rem;
+      padding: .7rem 1.6rem; border-radius: 8px;
+      font-size: .95rem; font-weight: 600; cursor: pointer; border: none;
+      transition: background .15s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-h); }
+    .btn-sm { padding: .4rem .9rem; font-size: .8rem; }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: var(--bg); }
+    .form-actions { margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: .75rem; }
+
+    /* ── Error ── */
+    .error-msg { color: #dc2626; font-size: .85rem; margin-top: .75rem; display: none; }
+
+    /* ── Summary card ── */
+    #summary-card { display: none; background: var(--highlight); border: 1px solid #c7d2fe; }
+    .summary-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.1rem; }
+    .summary-header h2 { margin: 0; }
+    .annual-toggle-label {
+      display: flex; align-items: center; gap: .4rem;
+      font-size: .8rem; font-weight: 500; color: var(--muted);
+      cursor: pointer; user-select: none;
+    }
+    .annual-toggle-label input { accent-color: var(--primary); cursor: pointer; }
+    .annual-toggle-label:hover { color: var(--primary); }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem; margin-bottom: 1.25rem;
+    }
+    @media (max-width: 700px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 360px) { .summary-grid { grid-template-columns: 1fr; } }
+    .summary-grid.has-profit { grid-template-columns: repeat(5, 1fr); }
+    @media (max-width: 860px) { .summary-grid.has-profit { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 560px) { .summary-grid.has-profit { grid-template-columns: repeat(2, 1fr); } }
+
+    .stat-box {
+      background: var(--surface); border-radius: 10px;
+      padding: 1rem 1.2rem; border: 1px solid var(--border);
+    }
+    .stat-box.green { border-color: var(--green-b); background: var(--green-bg); }
+    .stat-box .stat-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: .25rem; }
+    .stat-box .stat-value { font-size: 1.45rem; font-weight: 700; color: var(--primary); line-height: 1.2; }
+    .stat-box.green .stat-value { color: #16a34a; }
+    .stat-box .stat-sub  { font-size: .76rem; color: var(--muted); margin-top: .2rem; }
+    .stat-box .stat-ann  { font-size: .72rem; color: var(--accent); margin-top: .15rem; display: none; font-weight: 600; }
+    .annual-on .stat-ann { display: block; }
+
+    .insight {
+      background: var(--warn); border: 1px solid var(--warn-b);
+      border-radius: 8px; padding: .85rem 1rem;
+      font-size: .87rem; line-height: 1.55; color: #713f12;
+    }
+
+    /* ── Table card ── */
+    #results-card { display: none; }
+    .table-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    thead th {
+      background: var(--bg); padding: .65rem .85rem;
+      text-align: right; font-size: .75rem;
+      text-transform: uppercase; letter-spacing: .06em;
+      color: var(--muted); font-weight: 600; border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+    thead th:first-child { text-align: left; }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--bg); }
+    tbody td { padding: .65rem .85rem; text-align: right; }
+    tbody td:first-child { text-align: left; }
+    td.profit-col { color: #16a34a; font-weight: 600; }
+    td.loss-col   { color: #dc2626; font-weight: 600; }
+    td.val-col    { color: var(--primary); }
+    tr.highlight-row td { background: var(--highlight); font-weight: 600; }
+    tr.highlight-row td:first-child { border-left: 3px solid var(--primary); padding-left: calc(.85rem - 3px); }
+    .bar-wrap { display: flex; align-items: center; gap: .5rem; }
+    .bar-bg { flex: 1; height: 8px; background: var(--border); border-radius: 99px; overflow: hidden; min-width: 50px; }
+    .bar-fill { height: 100%; background: var(--primary); border-radius: 99px; transition: width .4s ease; }
+    tr.highlight-row .bar-fill { background: var(--accent); }
+
+    /* ── Footer ── */
+    footer { text-align: center; margin-top: 2.5rem; font-size: .8rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+
+<!-- Conversion Rate Modal -->
+<div class="modal-overlay" id="conv-modal" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <button class="modal-close" id="modal-close" aria-label="Close">×</button>
+    <h3>What is Conversion Rate?</h3>
+    <p>
+      The percentage of <strong>cold strangers who see your offer</strong> and
+      actually buy. If you show your product to 100 random people and 1 buys — that's 1%.
+    </p>
+    <div class="examples">
+      <table>
+        <tr><td>📢 Cold social ads / mass reach</td><td>~0.2–1%</td></tr>
+        <tr><td>✍️ Organic content / social posts</td><td>~0.5–2%</td></tr>
+        <tr><td>📧 Email list (warm audience)</td><td>~2–5%</td></tr>
+        <tr><td>📞 Cold calling / direct outreach</td><td>~1–3%</td></tr>
+        <tr><td>🤝 Referrals / personal meetings</td><td>~10–20%</td></tr>
+        <tr><td>🛒 Retail / walk-in</td><td>~2–4%</td></tr>
+      </table>
+    </div>
+    <p>
+      The warmer the relationship, the higher the rate. <strong>1% is a safe default
+      for cold audiences.</strong> Improve it by following up, presenting in person,
+      and sharpening your offer.
+    </p>
+  </div>
+</div>
+
+<header class="page-header">
+  <h1>Revenue Target Calculator</h1>
+  <p class="tagline">Ultra-simple, idiot-proof. Two numbers in — your sales roadmap out.</p>
+  <span class="ideal-for">
+    ✅ <strong>Best for:</strong> product sales, freelancers, retail, direct service businesses
+  </span>
+  <span class="not-for">⚠️ Not designed for recurring subscriptions or SaaS — those need churn &amp; LTV models.</span>
+</header>
+
+<!-- Input Card -->
+<div class="card">
+  <h2>Your Numbers</h2>
+  <form id="calc-form" novalidate>
+
+    <div class="input-row">
+      <div class="field">
+        <label for="monthly_target">Monthly Revenue Target</label>
+        <div class="input-wrap">
+          <span class="prefix">₱</span>
+          <input type="number" id="monthly_target" min="1" step="any" placeholder="e.g. 100,000" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="unit_price">Price per Unit / Sale</label>
+        <div class="input-wrap">
+          <span class="prefix">₱</span>
+          <input type="number" id="unit_price" min="1" step="any" placeholder="e.g. 5,000" required>
+        </div>
+      </div>
+    </div>
+
+    <!-- Conversion rate -->
+    <div class="conversion-row">
+      <label for="conv_rate">
+        Conversion rate
+        <i class="info-icon" id="conv-info-btn" title="What is conversion rate?">i</i>
+      </label>
+      <div class="conv-slider-wrap">
+        <input type="range" id="conv_rate" min="0.2" max="20" step="0.1" value="1">
+        <div class="conv-scale" id="conv-scale">
+          <div class="conv-scale-seg" data-min="0.2" data-max="0.5">
+            <span class="seg-icon">📢</span>Cold ads<br><span class="seg-range">0.2–0.5%</span>
+          </div>
+          <div class="conv-scale-seg" data-min="0.5" data-max="2">
+            <span class="seg-icon">✍️</span>Social<br><span class="seg-range">0.5–2%</span>
+          </div>
+          <div class="conv-scale-seg" data-min="2" data-max="4">
+            <span class="seg-icon">🛒</span>Retail<br><span class="seg-range">2–4%</span>
+          </div>
+          <div class="conv-scale-seg" data-min="4" data-max="6">
+            <span class="seg-icon">📧</span>Email list<br><span class="seg-range">4–6%</span>
+          </div>
+          <div class="conv-scale-seg" data-min="6" data-max="12">
+            <span class="seg-icon">📞</span>Cold calls<br><span class="seg-range">6–12%</span>
+          </div>
+          <div class="conv-scale-seg" data-min="12" data-max="20">
+            <span class="seg-icon">🤝</span>Referrals<br><span class="seg-range">12–20%</span>
+          </div>
+        </div>
+      </div>
+      <div class="conv-val-wrap">
+        <span id="conv-display">1%</span>
+        <span id="conv-label">social / content</span>
+      </div>
+    </div>
+
+    <!-- Cost / Profit -->
+    <div class="section-toggle">
+      <label class="toggle-label">
+        <input type="checkbox" id="cost-toggle">
+        Add cost &amp; profit analysis <span style="font-size:.8rem;margin-left:.25rem">(optional)</span>
+      </label>
+
+      <div class="cost-section" id="cost-section">
+        <div class="radio-row">
+          <label class="radio-opt">
+            <input type="radio" name="cost_mode" value="fixed" id="mode-fixed" checked>
+            Fixed monthly costs
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="cost_mode" value="margin" id="mode-margin">
+            Profit margin %
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="cost_mode" value="cogs" id="mode-cogs">
+            COGS per unit
+          </label>
+        </div>
+
+        <div id="fixed-cost-wrap">
+          <div class="field" style="max-width:280px">
+            <label for="fixed_cost">Total monthly fixed costs</label>
+            <div class="input-wrap">
+              <span class="prefix">₱</span>
+              <input type="number" id="fixed_cost" min="0" step="any" placeholder="e.g. 30,000">
+            </div>
+          </div>
+          <p style="font-size:.8rem;color:var(--muted);margin-top:.5rem">
+            Rent, salaries, subscriptions — costs you pay regardless of how many units you sell.
+          </p>
+        </div>
+
+        <div id="margin-wrap" style="display:none">
+          <div class="field" style="max-width:280px">
+            <label for="profit_margin">Gross profit margin per unit</label>
+            <div class="input-wrap">
+              <input type="number" id="profit_margin" min="1" max="100" step="any"
+                     placeholder="e.g. 40" class="has-suffix">
+              <span class="suffix">%</span>
+            </div>
+          </div>
+          <p style="font-size:.8rem;color:var(--muted);margin-top:.5rem">
+            (Price − COGS) ÷ Price × 100. Sell at ₱5,000, costs ₱3,000 to deliver → 40% margin.
+          </p>
+        </div>
+
+        <div id="cogs-wrap" style="display:none">
+          <div class="field" style="max-width:280px">
+            <label for="cogs_per_unit">Cost of Goods Sold per unit</label>
+            <div class="input-wrap">
+              <span class="prefix">₱</span>
+              <input type="number" id="cogs_per_unit" min="0" step="any" placeholder="e.g. 3,000">
+            </div>
+          </div>
+          <p style="font-size:.8rem;color:var(--muted);margin-top:.5rem">
+            Direct cost per unit sold — materials, packaging, fulfilment. Does <em>not</em> include fixed overhead. Profit/unit = Price − COGS.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <p class="error-msg" id="error-msg"></p>
+
+    <div class="form-actions">
+      <button type="button" class="btn btn-ghost" id="reset-btn">Reset</button>
+      <button type="submit" class="btn btn-primary">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"
+             viewBox="0 0 24 24"><path d="M9 7l6 5-6 5"/></svg>
+        Calculate
+      </button>
+    </div>
+  </form>
+</div>
+
+<!-- Summary Card -->
+<div class="card" id="summary-card">
+  <div class="summary-header">
+    <h2>Your Target Breakdown</h2>
+    <label class="annual-toggle-label">
+      <input type="checkbox" id="annual-toggle"> Show annual totals
+    </label>
+  </div>
+  <div class="summary-grid" id="summary-grid">
+    <div class="stat-box">
+      <div class="stat-label">Units to Sell</div>
+      <div class="stat-value" id="s-units">—</div>
+      <div class="stat-sub">per month</div>
+      <div class="stat-ann" id="s-units-ann"></div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Monthly Prospects</div>
+      <div class="stat-value" id="s-monthly">—</div>
+      <div class="stat-sub">at <span id="s-conv">1</span>% conversion</div>
+      <div class="stat-ann" id="s-monthly-ann"></div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Weekly / Daily Outreach</div>
+      <div class="stat-value" id="s-weekly">—</div>
+      <div class="stat-sub">per week · <span id="s-daily">—</span>/day</div>
+      <div class="stat-ann" id="s-weekly-ann"></div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Value per Prospect</div>
+      <div class="stat-value" id="s-vpp">—</div>
+      <div class="stat-sub">avg. revenue per person reached</div>
+      <div class="stat-ann" id="s-vpp-ann"></div>
+    </div>
+  </div>
+  <div class="insight" id="insight-text"></div>
+</div>
+
+<!-- Results Table -->
+<div class="card" id="results-card">
+  <div class="table-header">
+    <h2 style="margin:0">Price Sensitivity Table</h2>
+    <button class="btn btn-ghost btn-sm" id="export-btn">⬇ Export CSV</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead id="table-head"></thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<footer>
+  Assumes a <strong id="footer-conv">1%</strong> prospect-to-sale conversion rate (adjustable above).
+  Weeks per month = 4 · Days per month = 30.
+</footer>
+
+<script>
+  /* ── Helpers ── */
+  const fmt  = n => new Intl.NumberFormat('en-PH', { maximumFractionDigits: 0 }).format(n);
+  const fmtP = n => '₱' + new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+  const ceil = n => Math.ceil(n);
+
+  function suggestedPrices(p) {
+    const base  = [50,100,200,500,1000,2500,5000,10000,25000,50000,100000];
+    const below = base.filter(b => b < p).slice(-3);
+    const above = base.filter(b => b > p).slice(0, 3);
+    return [p, ...below, ...above];
+  }
+
+  /* ── Conversion label ── */
+  function convLabel(v) {
+    if (v <= 0.4)  return { text: 'cold ads / mass reach', color: '#94a3b8' };
+    if (v <= 1.5)  return { text: 'social / content',      color: '#64748b' };
+    if (v <= 3)    return { text: 'warm / organic',         color: '#0284c7' };
+    if (v <= 6)    return { text: 'email / warm list',      color: '#059669' };
+    if (v <= 12)   return { text: 'direct sales',           color: '#7c3aed' };
+    return               { text: 'referrals / 1-on-1',      color: '#b45309' };
+  }
+
+  /* ── Slider ── */
+  const slider     = document.getElementById('conv_rate');
+  const convDisp   = document.getElementById('conv-display');
+  const convLblEl  = document.getElementById('conv-label');
+  const footerConv = document.getElementById('footer-conv');
+
+  const scaleSegs = document.querySelectorAll('.conv-scale-seg');
+
+  function updateSliderUI() {
+    const v = parseFloat(slider.value);
+    convDisp.textContent = v % 1 === 0 ? v + '%' : v.toFixed(1) + '%';
+    const lbl = convLabel(v);
+    convLblEl.textContent      = lbl.text;
+    convLblEl.style.background = lbl.color;
+    // Highlight matching segment
+    scaleSegs.forEach(seg => {
+      const lo = parseFloat(seg.dataset.min);
+      const hi = parseFloat(seg.dataset.max);
+      seg.classList.toggle('active', v >= lo && v < hi);
+    });
+    // Edge: highlight last segment when at max
+    if (v >= 12) scaleSegs[scaleSegs.length - 1].classList.add('active');
+  }
+  slider.addEventListener('input', updateSliderUI);
+  updateSliderUI();
+
+  /* ── Modal ── */
+  document.getElementById('conv-info-btn').addEventListener('click', () => document.getElementById('conv-modal').classList.add('open'));
+  document.getElementById('modal-close').addEventListener('click',   () => document.getElementById('conv-modal').classList.remove('open'));
+  document.getElementById('conv-modal').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('open'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('conv-modal').classList.remove('open'); });
+
+  /* ── Cost mode toggle ── */
+  document.getElementById('cost-toggle').addEventListener('change', function () {
+    document.getElementById('cost-section').classList.toggle('open', this.checked);
+  });
+  document.querySelectorAll('input[name="cost_mode"]').forEach(r => {
+    r.addEventListener('change', () => {
+      const m = document.querySelector('input[name="cost_mode"]:checked').value;
+      document.getElementById('fixed-cost-wrap').style.display = m === 'fixed'  ? 'block' : 'none';
+      document.getElementById('margin-wrap').style.display     = m === 'margin' ? 'block' : 'none';
+      document.getElementById('cogs-wrap').style.display       = m === 'cogs'   ? 'block' : 'none';
+    });
+  });
+
+  /* ── Annual toggle ── */
+  document.getElementById('annual-toggle').addEventListener('change', function () {
+    document.getElementById('summary-grid').classList.toggle('annual-on', this.checked);
+  });
+
+  /* ── Reset ── */
+  document.getElementById('reset-btn').addEventListener('click', () => {
+    document.getElementById('calc-form').reset();
+    updateSliderUI();
+    document.getElementById('cost-section').classList.remove('open');
+    document.getElementById('fixed-cost-wrap').style.display = 'block';
+    document.getElementById('margin-wrap').style.display     = 'none';
+    document.getElementById('cogs-wrap').style.display       = 'none';
+    document.getElementById('summary-card').style.display    = 'none';
+    document.getElementById('results-card').style.display    = 'none';
+    document.getElementById('error-msg').style.display       = 'none';
+    document.getElementById('annual-toggle').checked         = false;
+    document.getElementById('summary-grid').classList.remove('annual-on');
+  });
+
+  /* ── Main calculation ── */
+  document.getElementById('calc-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const errEl = document.getElementById('error-msg');
+    errEl.style.display = 'none';
+
+    const target    = parseFloat(document.getElementById('monthly_target').value);
+    const unitPrice = parseFloat(document.getElementById('unit_price').value);
+    const convRate  = parseFloat(slider.value) / 100;
+
+    if (!target || target <= 0 || !unitPrice || unitPrice <= 0) {
+      errEl.textContent = 'Please enter valid positive numbers for both fields.';
+      errEl.style.display = 'block'; return;
+    }
+
+    /* Cost/profit mode */
+    const costEnabled = document.getElementById('cost-toggle').checked;
+    const costMode    = costEnabled ? document.querySelector('input[name="cost_mode"]:checked').value : null;
+    let fixedCost = 0, marginPct = null, cogsPerUnit = null, profitPerUnit = null;
+
+    if (costEnabled) {
+      if (costMode === 'fixed') {
+        fixedCost = parseFloat(document.getElementById('fixed_cost').value) || 0;
+        if (fixedCost < 0) { errEl.textContent = 'Fixed cost cannot be negative.'; errEl.style.display = 'block'; return; }
+      } else if (costMode === 'margin') {
+        const mv = parseFloat(document.getElementById('profit_margin').value);
+        if (!mv || mv <= 0 || mv > 100) { errEl.textContent = 'Margin must be 1–100%.'; errEl.style.display = 'block'; return; }
+        marginPct = mv / 100;
+      } else if (costMode === 'cogs') {
+        const cv = parseFloat(document.getElementById('cogs_per_unit').value);
+        if (isNaN(cv) || cv < 0) { errEl.textContent = 'COGS must be 0 or greater.'; errEl.style.display = 'block'; return; }
+        if (cv >= unitPrice) { errEl.textContent = `COGS (${fmtP(cv)}) ≥ unit price (${fmtP(unitPrice)}) — you're selling at a loss per unit.`; errEl.style.display = 'block'; return; }
+        cogsPerUnit = cv;
+        profitPerUnit = unitPrice - cogsPerUnit;
+      }
+    }
+
+    /* Core numbers */
+    const units   = target / unitPrice;
+    const monthly = ceil(units / convRate);
+    const weekly  = ceil(monthly / 4);
+    const daily   = ceil(monthly / 30);
+    const convPct = parseFloat(slider.value).toFixed(1).replace(/\.0$/, '');
+    const vpp     = target / monthly; // value per prospect
+
+    /* Profit */
+    let netProfit = null;
+    if (costEnabled) {
+      if (costMode === 'fixed')  netProfit = target - fixedCost;
+      if (costMode === 'margin') netProfit = target * marginPct;
+      if (costMode === 'cogs')   netProfit = profitPerUnit * ceil(units);
+    }
+
+    /* Break-even units (fixed cost mode only) */
+    const breakEvenUnits = (costMode === 'fixed' && fixedCost > 0) ? ceil(fixedCost / unitPrice) : null;
+
+    /* ── Stat boxes ── */
+    document.getElementById('s-units').textContent   = fmt(ceil(units));
+    document.getElementById('s-monthly').textContent = fmt(monthly);
+    document.getElementById('s-weekly').textContent  = fmt(weekly);
+    document.getElementById('s-daily').textContent   = fmt(daily);
+    document.getElementById('s-vpp').textContent     = fmtP(vpp);
+    document.getElementById('s-conv').textContent    = convPct;
+    footerConv.textContent = convPct + '%';
+
+    /* Annual sub-lines */
+    document.getElementById('s-units-ann').textContent   = fmt(ceil(units) * 12) + ' units/yr';
+    document.getElementById('s-monthly-ann').textContent = fmt(monthly * 12) + ' prospects/yr';
+    document.getElementById('s-weekly-ann').textContent  = fmt(weekly * 52) + ' outreach/yr';
+    document.getElementById('s-vpp-ann').textContent     = fmtP(target * 12) + ' annual revenue';
+
+    /* Profit stat box */
+    const grid    = document.getElementById('summary-grid');
+    const exProfit = document.getElementById('s-profit-box');
+    if (exProfit) exProfit.remove();
+
+    if (netProfit !== null) {
+      grid.classList.add('has-profit');
+      const box = document.createElement('div');
+      box.id = 's-profit-box';
+      box.className = 'stat-box green';
+      let profitSub;
+      if (costMode === 'fixed')  profitSub = `after ${fmtP(fixedCost)} fixed costs`;
+      if (costMode === 'margin') profitSub = `at ${(marginPct*100).toFixed(0)}% margin`;
+      if (costMode === 'cogs')   profitSub = `${fmtP(profitPerUnit)}/unit × ${fmt(ceil(units))}`;
+      const annDiv = `<div class="stat-ann" id="s-profit-ann">${fmtP(netProfit * 12)}/yr</div>`;
+      box.innerHTML = `
+        <div class="stat-label">${costMode === 'fixed' ? 'Monthly Net Profit' : 'Monthly Gross Profit'}</div>
+        <div class="stat-value" style="font-size:1.2rem">${fmtP(netProfit)}</div>
+        <div class="stat-sub">${profitSub}</div>
+        ${annDiv}`;
+      grid.appendChild(box);
+    } else {
+      grid.classList.remove('has-profit');
+    }
+
+    /* ── Insight (trimmed) ── */
+    let insight = `At <strong>${convPct}%</strong> conversion you need <strong>${fmt(monthly)} prospects/month</strong> to close <strong>${fmt(ceil(units))} sales</strong> and hit <strong>${fmtP(target)}</strong>. That's <strong>${fmt(weekly)}/week</strong> or <strong>${fmt(daily)}/day</strong>. Each prospect is worth <strong>${fmtP(vpp)}</strong> to you on average — use that number to decide what you can spend on ads or outreach.`;
+    if (breakEvenUnits !== null) {
+      insight += `<br><br>⚠️ Break-even: you need to sell at least <strong>${fmt(breakEvenUnits)} units</strong> (${fmtP(breakEvenUnits * unitPrice)} revenue) just to cover your <strong>${fmtP(fixedCost)}</strong> in fixed costs. Every unit above that is profit.`;
+    } else if (netProfit !== null && costMode !== 'fixed') {
+      const ppu = costMode === 'margin' ? unitPrice * marginPct : profitPerUnit;
+      insight += `<br><br>You keep <strong>${fmtP(ppu)}/unit</strong> — totalling <strong>${fmtP(netProfit)}/month</strong> gross profit.`;
+    }
+    document.getElementById('insight-text').innerHTML = insight;
+    document.getElementById('summary-card').style.display = 'block';
+    document.getElementById('summary-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    /* ── Price sensitivity table ── */
+    const prices = suggestedPrices(unitPrice);
+    const rows = prices.map(p => {
+      const u = target / p;
+      const m = ceil(u / convRate);
+      const w = ceil(m / 4);
+      const v = target / m;
+      let np = null;
+      if (costEnabled) {
+        if (costMode === 'fixed')  np = (p * ceil(u)) - fixedCost;
+        if (costMode === 'margin') np = (p * ceil(u)) * marginPct;
+        if (costMode === 'cogs')   np = (p - cogsPerUnit) * ceil(u);
+      }
+      return { price: p, units: ceil(u), monthly: m, weekly: w, vpp: v, profit: np };
+    });
+
+    const maxMonthly = Math.max(...rows.map(r => r.monthly));
+    const showProfit = costEnabled;
+    const profitHead = costMode === 'fixed' ? 'Net Profit/mo.' : 'Gross Profit/mo.';
+
+    document.getElementById('table-head').innerHTML = `<tr>
+      <th>Unit Price</th>
+      <th>Units / mo.</th>
+      <th>Monthly Prospects</th>
+      <th>Weekly Outreach</th>
+      <th>Value / Prospect</th>
+      ${showProfit ? `<th>${profitHead}</th>` : ''}
+      <th style="min-width:110px">Relative Effort</th>
+    </tr>`;
+
+    const tbody = document.getElementById('table-body');
+    tbody.innerHTML = '';
+    rows.forEach((r, i) => {
+      const tr = document.createElement('tr');
+      if (i === 0) tr.className = 'highlight-row';
+      const barPct = Math.round((r.monthly / maxMonthly) * 100);
+      const label  = i === 0 ? fmtP(r.price) + ' ★' : fmtP(r.price);
+      let profitCell = '';
+      if (showProfit) {
+        const cls    = r.profit >= 0 ? 'profit-col' : 'loss-col';
+        const pLabel = r.profit >= 0 ? fmtP(r.profit) : `(${fmtP(Math.abs(r.profit))})`;
+        profitCell = `<td class="${cls}">${pLabel}</td>`;
+      }
+      tr.innerHTML = `
+        <td>${label}</td>
+        <td>${fmt(r.units)}</td>
+        <td>${fmt(r.monthly)}</td>
+        <td>${fmt(r.weekly)}</td>
+        <td class="val-col">${fmtP(r.vpp)}</td>
+        ${profitCell}
+        <td>
+          <div class="bar-wrap">
+            <div class="bar-bg"><div class="bar-fill" style="width:${barPct}%"></div></div>
+            <span style="font-size:.75rem;color:var(--muted);min-width:2.5rem;text-align:right">${barPct}%</span>
+          </div>
+        </td>`;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('results-card').style.display = 'block';
+
+    /* Store for CSV */
+    const eb = document.getElementById('export-btn');
+    eb._rows = rows; eb._convPct = convPct; eb._target = target;
+    eb._showProfit = showProfit; eb._costMode = costMode;
+  });
+
+  /* ── CSV Export ── */
+  document.getElementById('export-btn').addEventListener('click', function () {
+    const { _rows: rows, _convPct: convPct, _target: target, _showProfit: sp, _costMode: cm } = this;
+    if (!rows) return;
+    const headers = ['Unit Price (PHP)', 'Units/mo', `Monthly Prospects (${convPct}% conv)`, 'Weekly Outreach', 'Value per Prospect (PHP)'];
+    if (sp) headers.push(cm === 'fixed' ? 'Net Profit/mo (PHP)' : 'Gross Profit/mo (PHP)');
+    const lines = [headers.join(',')];
+    rows.forEach(r => {
+      const row = [r.price, r.units, r.monthly, r.weekly, r.vpp.toFixed(2)];
+      if (sp) row.push(r.profit !== null ? r.profit.toFixed(2) : '');
+      lines.push(row.join(','));
+    });
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+    const url  = URL.createObjectURL(blob);
+    Object.assign(document.createElement('a'), { href: url, download: `revenue-target-${Math.round(target)}.csv` }).click();
+    URL.revokeObjectURL(url);
+  });
+</script>
+</body>
+</html>
